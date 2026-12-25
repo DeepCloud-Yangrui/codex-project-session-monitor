@@ -4,6 +4,12 @@ local.json
 *.jsonl
 state.json
 topic_tree.json
+relationships.json
+risks.json
+risk_history.json
+项目总览.html
+跨会话关联报告.md
+风险清单.md
 当前会话要点树.md
 当前会话要点树.html
 .writing/

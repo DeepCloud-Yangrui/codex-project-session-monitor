@@ -239,6 +239,11 @@ fold.onclick=()=>{
   foldLabel();
 };
 query.oninput=render;scope.onchange=render;
+window.addEventListener("message",event=>{
+  const i=event.data?.selectSession;
+  if(window.parent===window || event.source!==window.parent || !Number.isInteger(i) || !data.sessions[i])return;
+  scope.value=String(i);query.value="";mode="all";render();
+});
 render();
 </script>
 </body>

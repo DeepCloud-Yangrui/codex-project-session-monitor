@@ -71,7 +71,7 @@ def analyze(groups, previous, until, stale=60, hours=None, show_all=False, backf
         horizon = 0
     coverage = until
     rows = []
-    touches = defaultdict(set)
+    touches = defaultdict(dict)
     for sid, threads in groups.items():
         stored = (tree or {}).get("sessions", {}).get(sid, {})
         prior = old.get(sid) or (stored if "digest" in stored else None)
@@ -104,9 +104,10 @@ def analyze(groups, previous, until, stale=60, hours=None, show_all=False, backf
                     for name in names:
                         files.add(name)
                         if "[已隐去]" not in name:
-                            touches[(meta["cwd"], name)].add(sid)
+                            times = touches[(meta["cwd"], name)]
+                            times[sid] = max(ts, times.get(sid, 0))
         row = dict(id=sid, title=m["title"], last=local(last), main_last=local(events[-1][0]),
-                   cwd=redact(m["cwd"]), branch=m["branch"], digest=fingerprint,
+                   cwd=redact(m["cwd"]), workspace=digest(m["cwd"])[:12], branch=m["branch"], digest=fingerprint,
                    changed=changed, status_hint=label, child_count=len(children), historical=backfill and last <= since,
                    previous=prior["summary"] if prior else None)
         if changed:
@@ -115,6 +116,8 @@ def analyze(groups, previous, until, stale=60, hours=None, show_all=False, backf
                        files=[clip(f, 120) for f in sorted(files)[:16]], file_count=len(files),
                        exit_codes=[v for _, k, v in turn if k == "exit"][-4:])
         rows.append(row)
-    conflicts = [dict(file=name, threads=sorted(ids)) for (_, name), ids in touches.items() if len(ids) > 1]
+    conflicts = [dict(file=name, threads=sorted(times), workspace=digest(cwd)[:12],
+                      times={sid: local(ts) for sid, ts in times.items()})
+                 for (cwd, name), times in touches.items() if len(times) > 1]
     return (sorted(rows, key=lambda r: (r["last"], r["id"]), reverse=True),
             sorted(conflicts, key=lambda c: c["file"]), coverage if backfill else since)

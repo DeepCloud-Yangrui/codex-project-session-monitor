@@ -55,7 +55,8 @@ class SandboxCase(unittest.TestCase):
     def call(self, *args, stdin=None, code=0, current="runner"):
         cmd = [sys.executable, "-B", "-X", "utf8", str(SCRIPTS/"monitor.py"), "--project", str(self.project),
                "--root", str(self.out), "--codex-home", str(self.home), *args]
-        p = subprocess.run(cmd, capture_output=True, encoding="utf8", input=json.dumps(stdin),
+        payload = stdin if isinstance(stdin, str) else json.dumps(stdin)
+        p = subprocess.run(cmd, capture_output=True, encoding="utf8", input=payload,
                            env={**os.environ, "CODEX_THREAD_ID": current})
         self.assertEqual(p.returncode, code, p.stderr)
         return json.loads(p.stdout) if p.stdout else None

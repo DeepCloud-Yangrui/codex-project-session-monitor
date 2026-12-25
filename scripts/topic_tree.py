@@ -129,7 +129,8 @@ def merge_tree(previous, project, rows, patches, evidence, until, warnings, old_
     for row in rows:
         sid = row["id"]
         session = sessions.setdefault(sid, {"topics": {}})
-        session.update(summary=row["summary"], last=row["last"], digest=row["digest"])
+        session.update(summary=row["summary"], last=row["last"], digest=row["digest"],
+                       workspace=row.get("workspace", ""), branch=row.get("branch", ""))
         if not row["changed"]:
             continue
         topics = session["topics"]

@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from collect_sessions import canonical, collect, roots_for
+import coordination_cli
 from privacy import redact
 from report_state import load_state, report_dir, save
 from session_state import analyze, digest, local
@@ -46,15 +47,22 @@ def main():
     parser.add_argument("--snapshot", help="续读分页时指定首屏版本")
     parser.add_argument("--tree", choices=("all", "changes", "todo", "session"), help="只读查询上一次归档的要点树")
     parser.add_argument("--session", help="按完整会话 ID 或唯一后缀筛选已归档的树")
+    coordination_cli.add_options(parser)
     args = parser.parse_args()
     args.topics = args.topics or args.backfill
+    collab = args.review or args.apply_review or args.overview or args.risk
+    if (args.status and not args.risk) or (args.full_review and not args.review):
+        parser.error("--status 配合 --risk 使用，--full-review 配合 --review 使用")
+    if collab and (args.tree or args.session or args.topics or args.save or args.hours is not None
+                   or args.all or (not args.review and (args.page != 1 or args.snapshot))):
+        parser.error("跨会话查询和更新请与日志采集分开执行")
     if args.tree and (args.save or args.snapshot or args.topics or args.all or args.hours is not None or args.page != 1):
         parser.error("--tree 只读已归档数据，请单独使用")
     if (args.tree == "session" and not args.session) or (args.session and not args.tree):
         parser.error("请使用 --tree session --session 会话ID")
     if args.backfill and (args.all or args.hours is not None):
         parser.error("--backfill 不能与只读时间范围混用")
-    if args.page < 1 or (args.page > 1 and not args.snapshot) or (args.snapshot and (args.save or not args.topics)):
+    if args.page < 1 or (args.page > 1 and not args.snapshot) or (args.snapshot and (args.save or not (args.topics or args.review))):
         parser.error("请用 --topics --page N --snapshot 首屏版本 续读")
     if args.scheduled and not args.project:
         parser.error("定时运行必须指定 --project")
@@ -68,6 +76,12 @@ def main():
     directory = report_dir((args.root or default_root()).resolve(), canonical(project), args.include_worktrees)
     previous = {} if args.hours is not None or args.all else load_state(directory)
     tree = load_tree(directory, previous) if previous or args.tree else {}
+    if collab:
+        if args.apply_review or args.status:
+            if any(directory.is_relative_to(Path(root)) for root in roots_for(project, args.include_worktrees)):
+                parser.error("请将 --root 设置在被汇总的项目之外")
+        print(json.dumps(coordination_cli.handle(directory, args, previous, tree), ensure_ascii=False, indent=2))
+        return 0
     if args.tree:
         if not tree:
             parser.error("尚未生成要点树，请先用 --topics 归档")
@@ -125,5 +139,5 @@ if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
         sys.exit(main())
-    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as err:
+    except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as err:
         sys.exit("汇总未完成，请检查配置与记录。 " + redact(str(err)))

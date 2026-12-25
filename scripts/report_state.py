@@ -12,6 +12,8 @@ from privacy import clean, redact
 from session_state import STATES, digest, local
 from topic_tree import HTML, MARKDOWN, TREE, load_tree, merge_tree, view
 from tree_views import render_html, render_markdown
+from coordination import archive, load_db
+from overview import exports, paths
 
 
 def report_dir(root, project, include_worktrees):
@@ -164,12 +166,19 @@ def save(directory, previous, project, rows, conflicts, since, until, summaries,
             raise ValueError("发现同名文件，未覆盖原件")
         state = {"version": 1, "until": until, "sessions": saved,
                  "report": str(path.relative_to(directory)), "topic_digest": digest(updated)}
+        extra = {}
+        if evidence is not None or "coordination_digest" in previous:
+            db = load_db(directory, previous)
+            state["coordination_digest"] = previous.get("coordination_digest")
+            archive(db, updated, conflicts, rows)
+            extra = exports(directory, updated, state, db, html_page)
         publish(directory, {
+            **extra,
             path: report, directory / MARKDOWN: md, directory / HTML: html_page,
             directory / TREE: json.dumps(updated, ensure_ascii=False, indent=2),
             directory / "state.json": json.dumps(state, ensure_ascii=False, indent=2),
         })
-        return dict(report=str(path), tree_html=str(directory / HTML), tree_markdown=str(directory / MARKDOWN),
+        return dict(**(paths(directory) if extra else {}), report=str(path), tree_html=str(directory / HTML), tree_markdown=str(directory / MARKDOWN),
                     topic_tree=str(directory / TREE), topic_changes=sum(
                         bool(t["change"]) for s in snapshot["sessions"] for t in s["topics"]))
     finally:

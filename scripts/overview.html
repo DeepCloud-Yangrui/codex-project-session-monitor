@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+<title>项目总览</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f7f6;--paper:white;--ink:#192e2c;--sub:#4e6661;--rule:#dae5e1;--muted:#f0f5f4;--brand:#006853;--glow:#daf2e8;--red:#ae362c;--rose:#fce7e3;--blue:#3263a4;--indigo:#e6efff;--amber:#a55309;--gold:#fff0d7;--neutral:#788c8a}
+@media(prefers-color-scheme:dark){:root{--bg:#101918;--paper:#1a2524;--ink:#e6f0ee;--sub:#a6bbb5;--rule:#354b46;--muted:#24332f;--brand:#72dcc1;--glow:#134036;--red:#ff9a8a;--rose:#48271f;--blue:#9cbfff;--indigo:#253854;--amber:#ffc382;--gold:#453421;--neutral:#96a7a6}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.65 system-ui,"Microsoft YaHei",sans-serif;overflow-wrap:anywhere}
+main{max-width:1180px;margin:auto;padding:30px 28px 44px}
+h1,h2,h3,p{margin:0}h1{font-size:29px;line-height:1.35;letter-spacing:-.4px}h2{font-size:17px}h3{font-size:15px}
+header,.row,.tools,nav,.nameplate,.legend,.counts,.chips{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.between{justify-content:space-between}
+header{margin-bottom:21px}.nameplate{color:var(--brand);font-weight:650;letter-spacing:1.6px;font-size:12px;margin-bottom:6px}
+.sub,small,time{color:var(--sub);font-size:13px}time{font-variant-numeric:tabular-nums}
+button,select,input{font:inherit;color:inherit}button,select,summary{cursor:pointer}
+button,select{background:var(--paper);border:1px solid var(--rule);padding:7px 12px;border-radius:8px}
+button:hover,summary:hover{color:var(--brand);background:var(--muted)}:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+nav{gap:0 26px;border-bottom:1px solid var(--rule);margin-bottom:20px}
+nav button{background:transparent;border:0;border-radius:0;font-size:15px;color:var(--sub);border-bottom:3px solid transparent;padding:9px 2px 12px}
+nav button[aria-pressed=true]{color:var(--brand);font-weight:650;border-bottom-color:var(--brand)}
+[hidden]{display:none!important}
+.box,.counts{background:var(--paper);border:1px solid var(--rule);border-radius:14px;padding:19px 22px}
+.counts{display:grid;grid-template-columns:repeat(4,1fr);margin-bottom:16px;gap:0}
+.metric{padding-left:24px;border-left:1px solid var(--rule)}.metric:first-child{padding-left:0;border:0}
+.metric strong{font:600 31px/1.35 system-ui;display:block;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.metric:nth-child(3) strong{color:var(--amber)}.metric:nth-child(4) strong{color:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;margin-bottom:16px}
+.head{padding-bottom:12px}
+.box+.box{margin-top:14px}.grid>.box{margin:0}
+.textbtn{background:none;border:0;color:var(--brand);padding:3px 0;text-align:left;font-size:13px}
+.chip{display:inline-block;border-radius:6px;padding:2px 8px;font-size:12px;background:var(--muted);color:var(--sub);font-weight:600;white-space:nowrap}
+.good{background:var(--glow);color:var(--brand)}.high{color:var(--red);background:var(--rose)}.mid{color:var(--amber);background:var(--gold)}.info{color:var(--blue);background:var(--indigo)}
+.notice{padding:10px 15px;margin:0 0 14px;border-radius:9px}
+.item{padding:13px 0;border-top:1px solid var(--rule)}.item:last-child{padding-bottom:0}
+.item p{margin-top:5px}.advice{color:var(--brand)}
+.empty{color:var(--sub);text-align:center;padding:32px 8px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{border-top:1px solid var(--rule);padding:11px 12px 11px 0}th{font-size:13px;font-weight:500;color:var(--sub)}
+td:first-child{width:22%}td:last-child{padding-right:0;white-space:nowrap}
+td .textbtn{display:block;font-size:14px;font-weight:600}code{font-size:12px;color:var(--sub)}
+iframe{width:100%;height:74vh;min-height:540px;border:0}
+.tools{margin-bottom:14px}.tools button,.tools select{font-size:13px}
+.tools select{max-width:100%}
+details{margin:6px 0}summary{padding:6px 0;color:var(--brand);width:fit-content}
+.quote{background:var(--muted);padding:12px 14px;border-radius:9px;margin:9px 0}
+.quote p{white-space:pre-wrap;user-select:text}
+.prompt{color:var(--brand);font-size:13px}.chips{gap:7px;margin:4px 0 8px}
+#stage{background:var(--paper);padding:14px;border:1px solid var(--rule);border-radius:14px;overflow:auto}
+#stage:fullscreen{border-radius:0}
+#stage.maximized{position:fixed;inset:0;z-index:2}
+#canvas{width:100%;display:block;height:clamp(370px,49vh,630px);border-radius:10px;background-color:var(--bg);background-image:radial-gradient(var(--rule) 1px,transparent 1px);background-size:17px 17px;touch-action:none;user-select:none;cursor:grab}
+#canvas:active{cursor:grabbing}#stage:fullscreen #canvas,#stage.maximized #canvas{height:65vh}
+#canvas text{font-family:inherit;fill:var(--ink);font-size:14px;pointer-events:none}
+#canvas .caption{font-size:12px;fill:var(--sub)}
+#canvas [role=button]{cursor:pointer}#canvas [role=button]:hover rect{stroke:var(--brand)}
+#canvas .dim{opacity:.27}.legend{color:var(--sub);gap:8px 16px;font-size:12px;margin:10px 0}
+.legend span:before{content:"";display:inline-block;width:21px;vertical-align:middle;border-top:2px dashed var(--c);margin-right:6px}
+.legend span.solid:before{border-top-style:solid}
+#detail{padding:12px 4px 0;border-top:1px solid var(--rule)}
+#detail .row{margin-bottom:5px}
+#toast{background:var(--ink);color:var(--paper);padding:10px 20px;border-radius:8px;position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:5}
+.timeline{display:grid;grid-template-columns:150px 185px minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--rule)}
+.timeline .chip{justify-self:start}
+footer{margin-top:18px;font-size:12px;color:var(--sub)}
+@media(max-width:780px){
+  main{padding:20px 12px}nav{gap:0 16px}nav button{font-size:14px}
+  .grid{grid-template-columns:1fr}.box,.counts{padding:14px}.metric{padding-left:10px}
+  .metric strong{font-size:25px}.tools{gap:6px}.tools button{padding:8px 10px}
+  .timeline{grid-template-columns:1fr}.timeline .chip{white-space:normal}
+  table,tbody,tr,td{display:block}thead{display:none}tr{border-top:1px solid var(--rule);padding:10px 0}
+  td,td:first-child{width:auto;padding:3px 0;border:0}td[data-label]:before{content:attr(data-label);color:var(--sub);font-size:12px;margin-right:12px}
+  #stage{padding:9px}.nameplate{font-size:11px}
+}
+@media(max-width:490px){
+  #canvas{height:clamp(420px,67vh,710px)}
+  .counts{grid-template-columns:repeat(2,1fr);gap:14px 0}.metric:nth-child(3){padding:0;border:0}
+  nav{gap:0 12px}nav button{padding:8px 0}.row{gap:7px}h1{font-size:24px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="nameplate"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 12l7-7 7 7-7 7Z"/><circle cx="12" cy="5" r="3"/><circle cx="19" cy="12" r="3"/><circle cx="12" cy="19" r="3"/><circle cx="5" cy="12" r="3"/></svg>CODEX　/　会话协作</div><h1 id="project"></h1></div><div class="sub" id="asof"></div></header>
+<nav aria-label="项目视图">
+<button data-page="home">项目总览</button><button data-page="topics">会话要点树</button>
+<button data-page="graph">关联关系图</button><button data-page="risks">风险清单</button><button data-page="history">历史变化</button>
+</nav>
+<div id="warning" class="notice mid" hidden></div>
+<section id="home"></section>
+<section id="topics" hidden><div id="modules" class="box"></div><iframe id="treeFrame" sandbox="allow-scripts" title="会话要点树"></iframe></section>
+<section id="graph" hidden>
+<div id="stage">
+<div class="tools"><select id="kind" aria-label="关系类型"><option value="">全部关系</option><option>相关</option><option>重复</option><option>冲突</option><option>依赖</option><option>文件</option></select>
+<select id="focus" aria-label="高亮会话"><option value="">全部会话</option></select>
+<button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button>
+<button id="fit">复位</button><button id="full">全屏</button></div>
+<svg id="canvas" aria-label="会话关系图，可拖动节点或空白区域"></svg>
+<div class="legend"><span style="--c:var(--blue)" class="solid">依赖 · 上游指向下游</span><span style="--c:var(--red)">冲突</span><span style="--c:var(--amber)">重复</span><span style="--c:var(--brand)">文件</span><span class="solid" style="--c:var(--neutral)">相关</span></div>
+<div id="detail" aria-live="polite"></div>
+</div>
+<div class="box" id="edges"></div>
+</section>
+<section id="risks" hidden>
+<div class="tools"><select id="scope" aria-label="风险范围"><option value="open">待处理</option><option value="closed">已处理</option><option value="all">全部记录</option></select><span class="sub" id="riskCount"></span></div>
+<div id="cards"></div>
+</section>
+<section id="history" hidden><div class="box" id="log"></div></section>
+<footer>本地归档 · 仅供核对，提示词需手动复制到目标会话。</footer>
+<div id="toast" role="status" hidden></div>
+<noscript>请阅读同目录下的跨会话关联报告与风险清单。</noscript>
+</main>
+<script type="application/json" id="payload"><!--DATA--></script>
+<script>
+<!--APP-->
+</script>
+</body>
+</html>

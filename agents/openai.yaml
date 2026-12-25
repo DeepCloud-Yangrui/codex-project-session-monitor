@@ -1,4 +1,4 @@
 interface:
   display_name: "项目会话进度汇总"
-  short_description: "汇总同一项目的会话进度，按议题查看决定、变化和待办事项"
-  default_prompt: "使用 $project-session-monitor 查看当前项目的会话要点树，标出本轮变化和需要我处理的事项。"
+  short_description: "查看同一项目的会话进度、要点树、重复工作、决策冲突和阻塞依赖"
+  default_prompt: "使用 $project-session-monitor 查看当前项目的会话进度与跨会话依赖，列出需要我优先处理的冲突和阻塞。"
