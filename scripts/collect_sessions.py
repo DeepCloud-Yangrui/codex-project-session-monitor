@@ -143,7 +143,7 @@ def read_events(f, cwd, until, stats):
                 continue
             typ, value = event
             if typ in ("user", "answer", "progress", "end"):
-                value = clip(clean(value), 900 if typ in ("end", "answer") else 440)
+                value = clean(value)
             if not value and typ not in ("start", "abort", "end"):
                 continue
             yield ts, typ, value

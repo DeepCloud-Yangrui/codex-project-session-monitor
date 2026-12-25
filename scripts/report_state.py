@@ -10,6 +10,8 @@ from pathlib import Path
 
 from privacy import clean, redact
 from session_state import STATES, digest, local
+from topic_tree import HTML, MARKDOWN, TREE, load_tree, merge_tree, view
+from tree_views import render_html, render_markdown
 
 
 def report_dir(root, project, include_worktrees):
@@ -56,7 +58,8 @@ def cell(text):
 
 
 def render(project, rows, conflicts, since, until, worktrees):
-    changed = [r for r in rows if r["changed"]]
+    changed = [r for r in rows if r["changed"] and not r.get("historical")]
+    history = [r for r in rows if r["changed"] and r.get("historical")]
     counts = Counter(r["summary"]["status"] for r in rows)
     info = " · ".join(f"{s} {counts[s]}" for s in STATES if counts[s])
     lines = ["# 项目会话进度汇总", "", cell(project) + ("（含关联工作树）" if worktrees else ""),
@@ -78,6 +81,10 @@ def render(project, rows, conflicts, since, until, worktrees):
         lines.append(f"- {cell(r['id'][-8:])} · {cell(s['task'])} · {cell(s['progress'])}")
     if not changed:
         lines.append("没有新增进展。" if rows else "统计范围内未发现匹配会话。")
+    if history:
+        lines += ["", "## 历史补录", ""]
+        for r in history:
+            lines.append(f"- {cell(r['id'][-8:])} · {cell(r['summary']['task'])} · 最后活动 {r['last']}")
     lines += ["", "## 各会话当前情况", "",
               "| 会话 | 任务 | 状态 | 最近进展 | 下一步 | 最近活动 |",
               "| --- | --- | --- | --- | --- | --- |"]
@@ -94,16 +101,54 @@ def render(project, rows, conflicts, since, until, worktrees):
     return "\n".join(lines)
 
 
-def save(directory, previous, project, rows, conflicts, since, until, summaries, worktrees):
+def publish(directory, files):
+    """Stage, verify, and publish in order. Restore previous files on a failed replace."""
+    with tempfile.TemporaryDirectory(dir=directory) as stage:
+        staged, backups = {}, {}
+        for target, contents in files.items():
+            temp = Path(stage) / target.name
+            temp.write_text(contents, encoding="utf-8", newline="\n")
+            if temp.read_text(encoding="utf-8") != contents:
+                raise OSError("暂存内容回读失败")
+            staged[target] = temp
+            if target.exists():
+                backup = Path(stage) / (target.name + ".old")
+                backup.write_bytes(target.read_bytes())
+                backups[target] = backup
+        done = []
+        try:
+            for target, temp in staged.items():
+                os.replace(temp, target)
+                done.append(target)
+                if target.read_text(encoding="utf-8") != files[target]:
+                    raise OSError("归档回读失败")
+        except BaseException:
+            for target in reversed(done):
+                if target in backups:
+                    os.replace(backups[target], target)
+                else:
+                    target.unlink(missing_ok=True)
+            raise
+
+
+def save(directory, previous, project, rows, conflicts, since, until, summaries, worktrees,
+         tree, evidence, warnings):
     required = {r["id"] for r in rows if r["changed"]}
     if not isinstance(summaries, dict) or set(summaries) != required:
         raise ValueError("请为所有且仅 changed=true 的会话提供摘要，使用完整 id")
-    saved = {}
+    saved, patches = {}, {}
     for row in rows:
-        s = validate(summaries[row["id"]] if row["changed"] else row["previous"])
+        values = summaries[row["id"]] if row["changed"] else row["previous"]
+        if evidence is not None and row["changed"] and isinstance(values, dict):
+            values = values.copy()
+            patches[row["id"]] = values.pop("topics", None)
+        s = validate(values)
         row["summary"] = s
         saved[row["id"]] = {"digest": row["digest"], "summary": s}
     report = render(project, rows, conflicts, since, until, worktrees)
+    updated = merge_tree(tree, project, rows, patches, evidence, until, warnings, previous)
+    snapshot = view(updated)
+    md, html_page = render_markdown(snapshot), render_html(snapshot)
     day = directory / local(until)[:10]
     day.mkdir(parents=True, exist_ok=True)
     lock = directory / ".writing"
@@ -112,19 +157,20 @@ def save(directory, previous, project, rows, conflicts, since, until, summaries,
     except FileExistsError:
         raise ValueError("另一次归档正在写入或上次写入中断，请检查 .writing") from None
     try:
-        if previous != load_state(directory) or until <= previous.get("until", 0):
+        if previous != load_state(directory) or until <= previous.get("until", 0) or load_tree(directory, previous) != tree:
             raise ValueError("存档已变化，请重新采集")
         path = day / (local(until)[11:19].replace(":", "-") + "-" + uuid.uuid4().hex[:6] + ".md")
-        with path.open("x", encoding="utf-8", newline="\n") as f:
-            f.write(report)
-        if path.read_text(encoding="utf-8") != report:
-            raise OSError("报告回读失败")
-        state = {"version": 1, "until": until, "sessions": saved, "report": str(path.relative_to(directory))}
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", delete=False, dir=directory) as f:
-            json.dump(state, f, ensure_ascii=False, indent=2)
-        os.replace(f.name, directory / "state.json")
-        if state != load_state(directory):
-            raise OSError("状态回读失败")
-        return path
+        if path.exists() or (not tree and any((directory / n).exists() for n in (MARKDOWN, HTML))):
+            raise ValueError("发现同名文件，未覆盖原件")
+        state = {"version": 1, "until": until, "sessions": saved,
+                 "report": str(path.relative_to(directory)), "topic_digest": digest(updated)}
+        publish(directory, {
+            path: report, directory / MARKDOWN: md, directory / HTML: html_page,
+            directory / TREE: json.dumps(updated, ensure_ascii=False, indent=2),
+            directory / "state.json": json.dumps(state, ensure_ascii=False, indent=2),
+        })
+        return dict(report=str(path), tree_html=str(directory / HTML), tree_markdown=str(directory / MARKDOWN),
+                    topic_tree=str(directory / TREE), topic_changes=sum(
+                        bool(t["change"]) for s in snapshot["sessions"] for t in s["topics"]))
     finally:
         lock.rmdir()

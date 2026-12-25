@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>会话要点树</title>
+<style>
+:root {
+  color-scheme:light dark;
+  --canvas:#f4f6f5; --paper:#fff; --ink:#1c2c2b; --sub:#526561; --line:#dce5e2;
+  --brand:#096957; --tint:#e0f3eb; --warn:#954607; --warm:#fff0de; --soft:#f5f8f7;
+  --blue:#305c9e; --cool:#ecf2ff; --branch:#bfcec9;
+}
+@media(prefers-color-scheme:dark){
+  :root{--canvas:#141917;--paper:#1c2421;--ink:#e6efed;--sub:#a6bbb4;--line:#35453f;
+    --brand:#82dac0;--tint:#163e31;--warn:#ffc383;--warm:#45301f;--soft:#23302a;
+    --blue:#a9c6ff;--cool:#233752;--branch:#476459}
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);background:var(--canvas)}
+main{max-width:1020px;margin:0 auto;padding:38px 28px}
+header,.toolbar,.tools,.modes,.row,.source,.kicker,.meta{display:flex;align-items:center;gap:12px}
+header,.tools{flex-wrap:wrap;justify-content:space-between}
+.kicker{letter-spacing:.08em;font-size:12px;color:var(--brand);font-weight:650}
+h1{margin:8px 0 0;font-size:clamp(24px,4vw,33px);line-height:1.35;letter-spacing:-.02em;overflow-wrap:anywhere}
+.meta,.source,footer,.count{font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.meta{flex-wrap:wrap;gap:6px 16px;margin-top:8px}
+button,input,select{font:inherit;color:inherit}
+button,select,summary{cursor:pointer}
+input,select{min-width:0;border-radius:8px;border:1px solid var(--branch);padding:8px 10px;background:var(--paper);font-size:14px}
+button{border:0;background:transparent;padding:0}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.toolbar{margin:26px 0 14px;flex-wrap:wrap;gap:10px}
+.toolbar input{flex:1 1 240px}
+.toolbar select{max-width:100%;flex:0 1 260px}
+.panel{border:1px solid var(--line);border-radius:15px;background:var(--paper);box-shadow:0 4px 16px #162d2410;overflow:clip}
+.tools{border-bottom:1px solid var(--line);padding:0 18px;gap:0 15px}
+.modes{flex-wrap:wrap;gap:0 18px}
+.modes button{display:flex;align-items:center;gap:6px;font-size:14px;border-bottom:2px solid transparent;min-height:52px;color:var(--sub)}
+.modes button[aria-pressed=true]{color:var(--brand);font-weight:650;border-bottom-color:var(--brand)}
+.modes span{font-size:12px;line-height:1.6;min-width:19px;border-radius:6px;padding:0 5px;background:var(--soft)}
+.modes button[aria-pressed=true] span{background:var(--tint)}
+#fold{font-size:13px;color:var(--sub);min-height:40px}
+#fold:hover{color:var(--brand)}
+#tree{padding:0 18px}
+.session{padding:12px 0}
+.session+.session{border-top:1px solid var(--line)}
+.row{width:100%;text-align:left;gap:10px;min-height:44px;border-radius:7px;padding:7px 8px}
+.row:hover{background:var(--soft)}
+.arr{width:7px;height:7px;flex:none;border:solid var(--sub);border-width:0 1.6px 1.6px 0;transform:rotate(-45deg);margin:0 5px 0 1px}
+[aria-expanded=true]>.arr{transform:rotate(45deg) translateY(-2px)}
+.name{font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.tag,.change{white-space:nowrap;flex:none;font-size:12px;font-weight:550;border-radius:6px;padding:2px 7px}
+.tag{margin-left:auto;color:var(--sub);background:var(--soft)}
+.good,.change{color:var(--brand);background:var(--tint)}
+.warn{color:var(--warn);background:var(--warm)}
+.going{color:var(--blue);background:var(--cool)}
+.short,.date{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.short{font-family:ui-monospace,monospace}
+.branch{margin-left:12px}
+.topic{position:relative;padding-left:29px}
+.topic:before,.topic:after{content:"";background:var(--branch);position:absolute;left:0;top:0;bottom:0;width:1px}
+.topic:last-child:before{height:22px}
+.topic:after{top:21px;width:23px;height:1px}
+.topic .name{font-size:15px;font-weight:600}
+.facts{margin:0 0 6px 12px;padding:2px 10px 6px 30px;border-left:1px solid var(--line)}
+.point{display:grid;grid-template-columns:6em minmax(0,1fr);gap:10px;align-items:baseline;margin:4px 0;overflow-wrap:anywhere;font-size:14px}
+.point small{font-size:13px;color:var(--sub)}
+.point .question{color:var(--warn);font-weight:600}
+.source{margin:8px 0 0;font-size:12px;overflow-wrap:anywhere}
+details{margin-top:9px;font-size:13px;overflow-wrap:anywhere}
+summary{color:var(--brand);width:fit-content;padding:4px 0}
+.old{background:var(--soft);padding:10px 14px;margin:6px 0;border-radius:8px}
+.old .point{font-size:13px}
+.empty{text-align:center;line-height:2;padding:50px 4px;color:var(--sub)}
+.pending{font-size:13px;color:var(--warn);margin:2px 0 4px 31px}
+#notice{padding:8px 14px;margin-top:14px;border-radius:8px;color:var(--warn);background:var(--warm);font-size:14px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 18px;padding:14px 2px}
+[hidden]{display:none!important}
+@media(max-width:680px){
+  main{padding:20px 10px}.toolbar{margin:20px 0 12px}.toolbar input,.toolbar select{flex:1 1 100%;width:100%;font-size:16px}
+  .tools{padding:0 10px}.modes{gap:0 12px}.modes button{min-height:44px;font-size:13px}
+  #tree{padding:0 7px}.row{padding:6px 4px;gap:6px}.short,.date{display:none}
+  .name{font-size:15px}.branch{margin-left:8px}.topic{padding-left:15px}.topic:after{width:13px}
+  .facts{padding:2px 4px 6px 12px;margin-left:8px}.point{grid-template-columns:5em minmax(0,1fr);gap:5px}
+  .tag,.change{padding:2px 4px}.old{padding:7px}.old .point{display:block}.old small{margin-right:8px}
+}
+@media(max-width:440px){
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+  .modes button{justify-content:space-between}
+  .tools{align-items:center}
+  #fold{margin-left:auto}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <div class="kicker"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="5" height="5" rx="1.2"/><rect x="12" y="7" width="6" height="4" rx="1"/><rect x="12" y="14" width="6" height="4" rx="1"/><path d="M4.5 7v7a2 2 0 0 0 2 2H12M4.5 9H12"/></svg>CODEX　/　会话要点树</div>
+    <h1 id="project"></h1>
+    <div class="meta"><span id="time"></span><span id="total"></span></div>
+  </div>
+</header>
+<div id="notice" hidden></div>
+<div class="toolbar">
+  <input id="query" type="search" placeholder="搜索议题、决定、产物或历史记录" aria-label="搜索议题与要点">
+  <select id="scope" aria-label="选择会话"><option value="">全部会话</option></select>
+</div>
+<div class="panel">
+  <div class="tools">
+    <div class="modes" role="group" aria-label="议题筛选">
+      <button data-view="all" aria-pressed="true">全部要点 <span></span></button>
+      <button data-view="changes" aria-pressed="false">本轮变化 <span></span></button>
+      <button data-view="todo" aria-pressed="false">未完成 <span></span></button>
+      <button data-view="action" aria-pressed="false">待我确认 <span></span></button>
+    </div>
+    <button id="fold">全部展开</button>
+  </div>
+  <div id="tree"></div>
+</div>
+<footer><span id="count" role="status" aria-live="polite"></span><span>本地归档 · 状态以记录中的证据为准</span></footer>
+<noscript>请打开同目录的 Markdown 版本查看完整要点。</noscript>
+</main>
+<script type="application/json" id="payload"><!--TREE_DATA--></script>
+<script>
+"use strict";
+const byId=id=>document.getElementById(id);
+const data=JSON.parse(byId("payload").textContent);
+const tree=byId("tree"), query=byId("query"), scope=byId("scope"), fold=byId("fold");
+const filters=[...document.querySelectorAll("[data-view]")];
+const fields=["核心需求","关键决策","已完成","进行中","问题与阻塞","交付产物","待用户确认","后续待办"];
+const closed=t=>["已完成","已取消"].includes(t.status);
+const matches={
+  all:()=>true, changes:t=>Boolean(t.change), todo:t=>!closed(t),
+  action:t=>!closed(t)&&(t.status==="等待用户"||Boolean(t.points["待用户确认"]))
+};
+const pill=s=>s==="已完成"?"good":s==="进行中"?"going":["等待用户","已中断","受阻"].includes(s)?"warn":"";
+let mode="all",serial=0;
+function elem(tag,cls,text,parent){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text)node.textContent=text;
+  parent.append(node);
+  return node;
+}
+function date(s){return s.slice(0,16).replace("T"," ")}
+byId("project").textContent=data.project;
+document.title=data.project+" · 会话要点树";
+byId("time").textContent="归档于 "+date(data.until);
+byId("total").textContent=data.sessions.length+" 个会话 · "+data.sessions.reduce((n,s)=>n+s.topics.length,0)+" 个议题";
+const pending=data.sessions.filter(s=>s.pending).length;
+const alerts=[];
+if(pending)alerts.push(pending+" 个会话待补录，部分议题可能尚未更新。");
+if(Object.keys(data.warnings).length)alerts.push("有未归入主会话的记录，请核对采集警告。");
+if(alerts.length){byId("notice").hidden=false;byId("notice").textContent=alerts.join(" ")}
+data.sessions.forEach((s,i)=>{elem("option","",s.task+" · "+s.id,scope).value=String(i)});
+function expansion(button,open){
+  button.setAttribute("aria-expanded",String(open));
+  byId(button.getAttribute("aria-controls")).hidden=!open;
+}
+function foldLabel(){
+  const collapsed=tree.querySelector('button[aria-expanded=false]');
+  fold.textContent=collapsed?"全部展开":"全部折叠";
+  fold.disabled=!tree.querySelector(".row");
+}
+function row(parent,item,topic,open){
+  const button=elem("button","row","",parent);
+  elem("span","arr","",button).setAttribute("aria-hidden","true");
+  elem("span","name",topic?item.title:item.task,button);
+  if(!topic)elem("span","short",item.id,button);
+  if(item.change)elem("span","change",item.change,button);
+  elem("span","tag "+pill(item.status),item.status,button);
+  if(topic)elem("span","date",date(item.source.at).slice(5),button);
+  const inner=elem("div",topic?"facts":"branch","",parent);
+  inner.id="branch-"+(++serial);
+  button.setAttribute("aria-controls",inner.id);
+  expansion(button,open);
+  button.onclick=()=>{expansion(button,inner.hidden);foldLabel()};
+  return inner;
+}
+function points(container,item){
+  for(const k of fields){
+    if(!item.points[k])continue;
+    const line=elem("div","point","",container);
+    elem("small",k==="待用户确认"?"question":"",k,line);
+    elem("span","",item.points[k],line);
+  }
+  const ref=item.source;
+  elem("div","source",date(ref.at)+(ref.turn?" · 第 "+ref.turn+" 轮 · "+ref.thread:" · 旧版摘要"),container);
+}
+function searchText(t){return [t.title,t.status,...Object.values(t.points)].join(" ").toLowerCase()}
+function render(){
+  tree.replaceChildren();
+  const term=query.value.trim().toLowerCase();
+  const totals={all:0,changes:0,todo:0,action:0};
+  let n=0;
+  for(const [i,s] of data.sessions.entries()){
+    if(scope.value && String(i)!==scope.value)continue;
+    const groupMatch=(s.task+" "+s.id).toLowerCase().includes(term);
+    const items=s.topics.filter(t=>groupMatch||searchText(t).includes(term)||t.history.some(h=>searchText(h).includes(term)));
+    for(const key of Object.keys(totals))totals[key]+=items.filter(matches[key]).length;
+    const visible=items.filter(matches[mode]);
+    if(!visible.length)continue;
+    n++;
+    const session=elem("section","session","",tree);
+    const active=Boolean(term||mode!=="all"||scope.value);
+    const branch=row(session,s,false,active||n===1||visible.some(t=>!closed(t)));
+    if(s.pending)elem("div","pending","待补录 · 上次整理结果",branch);
+    for(const t of visible){
+      const block=elem("div","topic","",branch);
+      const facts=row(block,t,true,Boolean(active||matches.action(t)||t.status==="受阻"||n===1&&t===visible[0]));
+      points(facts,t);
+      if(t.history.length){
+        const details=elem("details","","",facts);
+        elem("summary","","变更前的记录 · "+t.history.length,details);
+        for(const older of [...t.history].reverse()){
+          const entry=elem("div","old","",details);
+          elem("strong","",older.title+" · "+older.status,entry);
+          points(entry,older);
+          if(term&&searchText(older).includes(term))details.open=true;
+        }
+      }
+    }
+  }
+  for(const b of filters){
+    b.querySelector("span").textContent=totals[b.dataset.view];
+    b.setAttribute("aria-pressed",String(b.dataset.view===mode));
+  }
+  if(!n)elem("div","empty",term?"没有匹配的议题":mode==="changes"?"本轮没有议题变化":"当前范围没有相关议题",tree);
+  byId("count").textContent="当前显示 "+n+" 个会话 · "+totals[mode]+" 个议题";
+  foldLabel();
+}
+for(const b of filters)b.onclick=()=>{mode=b.dataset.view;render()};
+fold.onclick=()=>{
+  const open=Boolean(tree.querySelector('button[aria-expanded=false]'));
+  for(const button of tree.querySelectorAll(".row"))expansion(button,open);
+  foldLabel();
+};
+query.oninput=render;scope.onchange=render;
+render();
+</script>
+</body>
+</html>

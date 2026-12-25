@@ -31,7 +31,7 @@ def summary(status="进行中"):
     return dict(task="修复登录", status=status, progress="增加表单校验", next="跑回归测试")
 
 
-class MonitorTests(unittest.TestCase):
+class SandboxCase(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -60,6 +60,7 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(p.returncode, code, p.stderr)
         return json.loads(p.stdout) if p.stdout else None
 
+class MonitorTests(SandboxCase):
     def test_same_name_not_same_project_and_archived_duplicate(self):
         other = self.base/"b"/"demo"
         other.mkdir(parents=True)
@@ -102,7 +103,7 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(c["changed"], 0)
         d = self.call("--save", c["snapshot"], stdin={})
         self.assertIn("没有新增进展", Path(d["report"]).read_text(encoding="utf8"))
-        self.assertEqual(len(list(self.out.rglob("*.md"))), 2)
+        self.assertEqual(len(list(self.out.glob("*/*/*.md"))), 2)
         write(f, event("task_complete", 0, last_agent_message="测试通过"))
         e = self.call()
         self.assertEqual(e["changed"], 1)
@@ -182,7 +183,7 @@ class MonitorTests(unittest.TestCase):
         for path in self.out.rglob("*"):
             if path.is_file():
                 self.assertNotIn("abcxyz123", path.read_text(encoding="utf8"))
-        self.assertIn(r"a\|b", next(self.out.rglob("*.md")).read_text(encoding="utf8"))
+        self.assertIn(r"a\|b", next(self.out.glob("*/*/*.md")).read_text(encoding="utf8"))
         self.assertNotIn("sensitive", clean("我的密码是sensitive"))
 
     def test_state_hints(self):

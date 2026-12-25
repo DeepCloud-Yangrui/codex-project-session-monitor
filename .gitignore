@@ -3,6 +3,9 @@ __pycache__/
 local.json
 *.jsonl
 state.json
+topic_tree.json
+当前会话要点树.md
+当前会话要点树.html
 .writing/
 .venv/
 .pytest_cache/

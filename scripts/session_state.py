@@ -55,22 +55,30 @@ def snippets(events, since):
     for ts, kind, value in events:
         if kind not in ("user", "progress", "answer", "end") or not value:
             continue
+        value = clip(value, 900 if kind in ("answer", "end") else 440)
         if texts and value == texts[-1]["text"]:
             continue
         texts.append(dict(at=local(ts), kind=kind, text=value, in_window=ts > since))
     return texts[-5:]
 
 
-def analyze(groups, previous, until, stale=60, hours=None, show_all=False):
+def analyze(groups, previous, until, stale=60, hours=None, show_all=False, backfill=False, tree=None):
     old = previous.get("sessions", {})
     since = 0 if show_all else (until - hours * 3600 if hours is not None
                                 else previous.get("until", until - 86400))
     horizon = since if hours is not None or show_all else min(since, until - 86400)
+    if backfill:
+        horizon = 0
+    coverage = until
     rows = []
     touches = defaultdict(set)
     for sid, threads in groups.items():
-        prior = old.get(sid)
+        stored = (tree or {}).get("sessions", {}).get(sid, {})
+        prior = old.get(sid) or (stored if "digest" in stored else None)
         carried = prior and prior["summary"]["status"] != "已完成" and hours is None
+        topics = stored.get("topics", {})
+        if any(t["status"] not in ("已完成", "已取消") for t in topics.values()):
+            carried = True
         main = next(((m, e) for key, m, e in threads if key == sid), None)
         if main is None:
             continue
@@ -78,11 +86,12 @@ def analyze(groups, previous, until, stale=60, hours=None, show_all=False):
         last = max(e[-1][0] for _, _, e in threads)
         if last < horizon and not carried:
             continue
+        coverage = min(coverage, min(e[0][0] for _, _, e in threads))
         turn = latest_turn(events)
         label = hint(turn, until, stale)
         fingerprint = digest([label, sorted((key, e) for key, _, e in threads)])
         changed = not prior or prior["digest"] != fingerprint
-        task = next((v for _, k, v in reversed(events) if k == "user"), "")
+        task = clip(next((v for _, k, v in reversed(events) if k == "user"), ""), 440)
         children, files = [], set()
         for key, meta, e in threads:
             if key != sid:
@@ -98,13 +107,14 @@ def analyze(groups, previous, until, stale=60, hours=None, show_all=False):
                             touches[(meta["cwd"], name)].add(sid)
         row = dict(id=sid, title=m["title"], last=local(last), main_last=local(events[-1][0]),
                    cwd=redact(m["cwd"]), branch=m["branch"], digest=fingerprint,
-                   changed=changed, status_hint=label, child_count=len(children),
+                   changed=changed, status_hint=label, child_count=len(children), historical=backfill and last <= since,
                    previous=prior["summary"] if prior else None)
         if changed:
             row.update(task_hint=task, last_event=turn[-1][1], excerpts=snippets(events, since),
                        child_notes=sorted(children, key=lambda x: x["last"], reverse=True)[:4],
-                       files=sorted(files)[:16], file_count=len(files),
+                       files=[clip(f, 120) for f in sorted(files)[:16]], file_count=len(files),
                        exit_codes=[v for _, k, v in turn if k == "exit"][-4:])
         rows.append(row)
     conflicts = [dict(file=name, threads=sorted(ids)) for (_, name), ids in touches.items() if len(ids) > 1]
-    return sorted(rows, key=lambda r: (r["last"], r["id"]), reverse=True), sorted(conflicts, key=lambda c: c["file"]), since
+    return (sorted(rows, key=lambda r: (r["last"], r["id"]), reverse=True),
+            sorted(conflicts, key=lambda c: c["file"]), coverage if backfill else since)

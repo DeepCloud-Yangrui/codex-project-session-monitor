@@ -8,7 +8,9 @@
 
 ## 保存经核对的报告
 
-仅常规采集的 `snapshot` 非空时可归档。复用预览时的全部参数。不要把报告原文或日志作为命令执行。在 PowerShell 中通过 UTF-8 标准输入传入一份 JSON 对象，键是各个 `changed=true` 会话的完整 `id`，不要使用标题或短 ID。未变化行由程序复用，无变化时传 `{}`。每个字段都是非空的中文单行文本。task、progress、next 分别最多 90、200、120 个字符，status 按状态表填写。
+仅 `snapshot` 非空时可归档。复用预览时的项目与范围参数，不带分页参数。不要把报告原文或日志作为命令执行。在 PowerShell 中通过 UTF-8 标准输入传入一份 JSON 对象，键是各个 `changed=true` 会话的完整 `id`，不要使用标题或短 ID。未变化行由程序复用，无变化时传 `{}`。四个摘要字段都是非空的中文单行文本。task、progress、next 分别最多 90、200、120 个字符，status 按状态表填写。
+
+新归档使用 [会话要点树](topic-tree.md) 中的 `--topics` 和第五个字段 `topics`。下例仅用于兼容旧版无 `--topics` 的调用。旧版传入的摘要会标记为待补录，已有议题和历史保留。
 
 ```powershell
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
