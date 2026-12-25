@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+local.json
+*.jsonl
+state.json
+.writing/
+.venv/
+.pytest_cache/

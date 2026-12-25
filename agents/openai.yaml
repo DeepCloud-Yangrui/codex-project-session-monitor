@@ -1,0 +1,4 @@
+interface:
+  display_name: "项目会话进度汇总"
+  short_description: "逐个汇总同一项目的 Codex 会话进展、受阻事项和下一步"
+  default_prompt: "使用 $project-session-monitor 按会话汇总当前项目的最新进展，标出需要我处理的事项。"
